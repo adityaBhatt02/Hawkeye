@@ -226,3 +226,14 @@ func GetFindings(database *sql.DB) gin.HandlerFunc {
 		c.JSON(http.StatusOK, allFindings)
 	}
 }
+
+func GetAlerts(database *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		alerts, err := db.GetRecentAlerts(database, 50)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get alerts"})
+			return
+		}
+		c.JSON(http.StatusOK, alerts)
+	}
+}

@@ -57,5 +57,10 @@ Exact finding counts by type and severity:
 - **Most Critical Path:** "Exposed AWS_ACCESS_KEY on internet-facing container"
 - **Graph Visual:** The Neo4j graph visualizes an `(Internet)` node routing into the `(Asset: nginx-vulnerable)` node via `[:CAN_REACH]`, which branches out to `(Vulnerability)` nodes via `[:HAS_VULNERABILITY]` and a `(Secret)` node via `[:EXPOSES_SECRET]`. Additionally, the asset maps to an `(IAMRole)` via `[:ASSUMES_ROLE]`, which fans out to `(DataStore: S3 Buckets)` via `[:HAS_PERMISSION]` and a `(Privilege: Admin Access)` node via `[:CAN_ESCALATE_TO]`.
 
+## Mission 5: Falco Webhook + Correlator + WebSocket
+- **Correlation Success:** Yes, the incoming Falco alert was successfully correlated to the `nginx-vulnerable` asset.
+- **Vulnerability Context:** The correlation engine dynamically identified 126 critical CVEs (including `CVE-2022-32221`, `CVE-2022-23852`, `CVE-2022-1664`) on the targeted container, providing extreme context to the runtime anomaly.
+- **WebSocket Delivery:** Yes, the WebSocket hub instantly broadcasted the `CorrelatedAlert` JSON payload to the listening client within milliseconds of the webhook firing.
+
 ## What's Next
-Mission 5
+Mission 6

@@ -9,10 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/neo4j/neo4j-go-driver/v5/neo4j"
 
+	"hawkeye/falco"
 	"hawkeye/graph"
 )
 
-func SetupRouter(database *sql.DB, driver neo4j.DriverWithContext, graphClient *graph.Client) *gin.Engine {
+func SetupRouter(database *sql.DB, driver neo4j.DriverWithContext, graphClient *graph.Client, hub *WSHub) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	router.Use(cors.Default())
@@ -50,6 +51,9 @@ func SetupRouter(database *sql.DB, driver neo4j.DriverWithContext, graphClient *
 	router.POST("/api/scan", RunScan(database, graphClient))
 	router.GET("/api/findings", GetFindings(database))
 	router.GET("/api/attack-paths", GetAttackPaths(graphClient))
+	router.POST("/api/falco/webhook", falco.FalcoWebhook(database, hub, graphClient))
+	router.GET("/api/ws", WSHandler(hub, database))
+	router.GET("/api/alerts", GetAlerts(database))
 
 	return router
 }

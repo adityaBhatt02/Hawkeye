@@ -135,3 +135,15 @@ type ScanResult struct {
 	AttackPaths []AttackPath   `json:"attack_paths"`
 	Summary     Summary        `json:"summary"`
 }
+
+type RuntimeAlert struct {
+	ID                string    `json:"id"`
+	AssetID           string    `json:"asset_id"`
+	RuleName          string    `json:"rule_name"`
+	Priority          string    `json:"priority"`
+	ContainerID       string    `json:"container_id"`
+	ContainerImage    string    `json:"container_image"`
+	IsCorrelated      bool      `json:"is_correlated"`
+	CorrelationReason string    `json:"correlation_reason"`
+	CreatedAt         time.Time `json:"created_at"`
+}

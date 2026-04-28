@@ -69,8 +69,12 @@ func main() {
 	}
 	log.Info().Msg("Neo4j schema created")
 
+	// Initialize WebSocket Hub
+	hub := api.NewWSHub()
+	go hub.Run()
+
 	// Initialize router using api package
-	router := api.SetupRouter(postgresDB, driver, graphClient)
+	router := api.SetupRouter(postgresDB, driver, graphClient, hub)
 
 	// Start Server
 	log.Info().Msgf("Server listening on port %s", cfg.Port)
