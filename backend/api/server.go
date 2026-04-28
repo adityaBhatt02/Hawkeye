@@ -45,6 +45,8 @@ func SetupRouter(database *sql.DB, driver neo4j.DriverWithContext) *gin.Engine {
 	})
 
 	router.POST("/api/collect/aws", CollectAWS(database))
+	router.POST("/api/scan", RunScan(database))
+	router.GET("/api/findings", GetFindings(database))
 
 	return router
 }

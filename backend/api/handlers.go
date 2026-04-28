@@ -7,9 +7,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 
+	"sync"
+
 	"hawkeye/collector"
 	"hawkeye/db"
 	"hawkeye/normalizer"
+	"hawkeye/scanner"
 )
 
 type AWSCredentials struct {
@@ -47,7 +50,7 @@ func CollectAWS(database *sql.DB) gin.HandlerFunc {
 		accountID := awsCollector.AccountID()
 		for _, raw := range rawContainers {
 			asset := normalizer.MapECSContainer(raw, accountID)
-			if err := db.UpsertAsset(database, asset); err != nil {
+			if err := db.UpsertAsset(database, &asset); err != nil {
 				log.Error().Err(err).Str("native_id", asset.NativeID).Msg("failed to upsert asset")
 			}
 		}
@@ -57,5 +60,143 @@ func CollectAWS(database *sql.DB) gin.HandlerFunc {
 			"count":      len(rawContainers),
 			"account_id": accountID,
 		})
+	}
+}
+
+type ScanRequest struct {
+	AWS AWSCredentials `json:"aws"`
+}
+
+func RunScan(database *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req ScanRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+			return
+		}
+
+		creds := req.AWS
+		if creds.AccessKey == "" || creds.SecretKey == "" || creds.Region == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "aws access_key, secret_key, and region are required"})
+			return
+		}
+
+		awsCollector, err := collector.NewAWSCollector(creds.AccessKey, creds.SecretKey, creds.Region)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			return
+		}
+
+		rawContainers, err := awsCollector.CollectAll(c.Request.Context())
+		if err != nil {
+			log.Error().Err(err).Msg("failed to collect from AWS")
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to collect from AWS"})
+			return
+		}
+
+		accountID := awsCollector.AccountID()
+		var assets []normalizer.UnifiedAsset
+		for _, raw := range rawContainers {
+			asset := normalizer.MapECSContainer(raw, accountID)
+			if err := db.UpsertAsset(database, &asset); err != nil {
+				log.Error().Err(err).Str("native_id", asset.NativeID).Msg("failed to upsert asset")
+			}
+			assets = append(assets, asset)
+		}
+
+		var mainWg sync.WaitGroup
+		for _, asset := range assets {
+			mainWg.Add(1)
+			go func(a normalizer.UnifiedAsset) {
+				defer mainWg.Done()
+				var wg sync.WaitGroup
+				wg.Add(4)
+
+				ctx := c.Request.Context()
+
+				go func() {
+					defer wg.Done()
+					findings, err := scanner.ScanImage(ctx, a, creds.AccessKey, creds.SecretKey, creds.Region)
+					if err != nil {
+						log.Error().Err(err).Str("asset", a.Name).Msg("ScanImage failed")
+					}
+					for _, f := range findings {
+						db.UpsertFinding(database, f)
+					}
+				}()
+
+				go func() {
+					defer wg.Done()
+					findings := scanner.ScanSecrets(a)
+					for _, f := range findings {
+						db.UpsertFinding(database, f)
+					}
+				}()
+
+				go func() {
+					defer wg.Done()
+					_, findings, err := scanner.AnalyzeIAM(ctx, a, creds.AccessKey, creds.SecretKey, creds.Region)
+					if err != nil {
+						log.Error().Err(err).Str("asset", a.Name).Msg("AnalyzeIAM failed")
+					}
+					for _, f := range findings {
+						db.UpsertFinding(database, f)
+					}
+				}()
+
+				go func() {
+					defer wg.Done()
+					findings, err := scanner.ScanNetwork(ctx, a, creds.AccessKey, creds.SecretKey, creds.Region)
+					if err != nil {
+						log.Error().Err(err).Str("asset", a.Name).Msg("ScanNetwork failed")
+					}
+					for _, f := range findings {
+						db.UpsertFinding(database, f)
+					}
+				}()
+
+				wg.Wait()
+			}(asset)
+		}
+		mainWg.Wait()
+
+		allFindings, err := db.GetAllFindings(database)
+		if err != nil {
+			log.Error().Err(err).Msg("failed to get findings")
+		}
+
+		summary := normalizer.Summary{
+			TotalAssets:      len(assets),
+			TotalFindings:    len(allFindings),
+			CriticalFindings: 0,
+			HighFindings:     0,
+		}
+
+		for _, f := range allFindings {
+			if f.Severity == normalizer.SeverityCritical {
+				summary.CriticalFindings++
+			} else if f.Severity == normalizer.SeverityHigh {
+				summary.HighFindings++
+			}
+		}
+
+		res := normalizer.ScanResult{
+			Assets:      assets,
+			Findings:    allFindings,
+			Summary:     summary,
+		}
+
+		c.JSON(http.StatusOK, res)
+	}
+}
+
+func GetFindings(database *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		allFindings, err := db.GetAllFindings(database)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get findings"})
+			return
+		}
+		c.JSON(http.StatusOK, allFindings)
 	}
 }

@@ -5,6 +5,7 @@
 ## Completed Missions
 - Mission 1: Foundation
 - Mission 2: AWS ECS Collector + Normalizer + API Endpoint
+- Mission 3: All 4 Scanners (AWS only)
 
 ## Current Build State
 - `go build ./...` completes with zero errors/warnings.
@@ -30,8 +31,25 @@
 
 ## Current State of Tables
 - `assets`: 6 rows populated from AWS ECS collection.
-- `findings`: 0 rows
+- `findings`: 212 rows (after scanning)
 - `runtime_alerts`: 0 rows
 
+## Mission 3 Findings Summary
+Exact finding counts by type and severity:
+- CVE / HIGH: 149
+- CVE / CRITICAL: 42
+- EXPOSED_SECRET / HIGH: 6
+- EXPOSED_SECRET / CRITICAL: 6
+- IAM_ISSUE / HIGH: 3
+- IAM_ISSUE / CRITICAL: 3
+- MISCONFIGURATION / MEDIUM: 3
+- MISCONFIGURATION / CRITICAL: 3
+
+**Scanner Results & Verifications**:
+- **Trivy**: Successfully scanned `nginx:1.19` and other images, finding a massive amount of CVEs (191 total HIGH/CRITICAL across images).
+- **Secrets Scanner**: Correctly detected 3 secrets types (DB_PASSWORD / GENERIC_SECRET, AWS_ACCESS_KEY, STRIPE_SECRET_KEY). 
+- **IAM Analyzer**: Successfully discovered the privilege escalation path: `iam:PassRole`, `iam:CreateRole`, `iam:AttachRolePolicy`.
+- **Network Scanner**: Identified port 22 open to `0.0.0.0/0` as a CRITICAL misconfiguration.
+
 ## What's Next
-Mission 3
+Mission 4

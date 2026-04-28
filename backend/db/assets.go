@@ -8,7 +8,7 @@ import (
 	"hawkeye/normalizer"
 )
 
-func UpsertAsset(db *sql.DB, asset normalizer.UnifiedAsset) error {
+func UpsertAsset(db *sql.DB, asset *normalizer.UnifiedAsset) error {
 	rawDataJSON, err := json.Marshal(asset.RawData)
 	if err != nil {
 		return fmt.Errorf("failed to marshal raw_data: %w", err)
@@ -30,9 +30,11 @@ func UpsertAsset(db *sql.DB, asset normalizer.UnifiedAsset) error {
 			risk_score = EXCLUDED.risk_score,
 			raw_data = EXCLUDED.raw_data,
 			updated_at = NOW()
+		RETURNING id
 	`
 
-	_, err = db.Exec(query,
+	var returnedID string
+	err = db.QueryRow(query,
 		asset.ID,
 		asset.NativeID,
 		asset.Cloud,
@@ -48,7 +50,11 @@ func UpsertAsset(db *sql.DB, asset normalizer.UnifiedAsset) error {
 		asset.RiskScore,
 		rawDataJSON,
 		asset.CollectedAt,
-	)
+	).Scan(&returnedID)
+
+	if err == nil {
+		asset.ID = returnedID
+	}
 
 	return err
 }
