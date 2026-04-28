@@ -18,5 +18,5 @@ WORKDIR /app
 COPY --from=builder /app/hawkeye .
 COPY --from=builder /app/db/schema.sql ./db/schema.sql
 
-EXPOSE 8080
+EXPOSE 9233
 CMD ["./hawkeye"]

@@ -257,7 +257,7 @@ POST /api/falco/webhook  Falco alert receiver
 GET  /health             returns: {status, postgres, neo4j}
 
 ## Environment Variables
-PORT=8080
+PORT=9233
 DATABASE_URL=postgres://postgres:password@localhost:5432/hawkeye
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USER=neo4j
@@ -277,4 +277,4 @@ GCP Project: your project
     Invoker: allUsers (public, no auth)
     Service account: with storage.admin role
 Falco: running on EC2 hosting ECS tasks
-  Webhook: POST http://<your-ip>:8080/api/falco/webhook
+  Webhook: POST http://<your-ip>:9233/api/falco/webhook

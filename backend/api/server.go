@@ -1,0 +1,50 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+	"github.com/neo4j/neo4j-go-driver/v5/neo4j"
+)
+
+func SetupRouter(database *sql.DB, driver neo4j.DriverWithContext) *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.Default()
+	router.Use(cors.Default())
+
+	router.GET("/health", func(c *gin.Context) {
+		pgStatus := "ok"
+		if err := database.Ping(); err != nil {
+			pgStatus = "down"
+		}
+
+		neoStatus := "ok"
+		if err := driver.VerifyConnectivity(context.Background()); err != nil {
+			neoStatus = "down"
+		}
+
+		status := "ok"
+		if pgStatus != "ok" || neoStatus != "ok" {
+			status = "error"
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"status":   status,
+				"postgres": pgStatus,
+				"neo4j":    neoStatus,
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"status":   status,
+			"postgres": pgStatus,
+			"neo4j":    neoStatus,
+		})
+	})
+
+	router.POST("/api/collect/aws", CollectAWS(database))
+
+	return router
+}

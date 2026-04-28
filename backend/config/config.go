@@ -18,7 +18,7 @@ type Config struct {
 func Load() *Config {
 	viper.AutomaticEnv()
 
-	viper.SetDefault("PORT", "8080")
+	viper.SetDefault("PORT", "9233")
 	viper.SetDefault("LOG_LEVEL", "debug")
 
 	config := &Config{
