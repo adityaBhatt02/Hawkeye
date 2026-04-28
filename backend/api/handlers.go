@@ -11,6 +11,7 @@ import (
 
 	"hawkeye/collector"
 	"hawkeye/db"
+	"hawkeye/graph"
 	"hawkeye/normalizer"
 	"hawkeye/scanner"
 )
@@ -67,7 +68,7 @@ type ScanRequest struct {
 	AWS AWSCredentials `json:"aws"`
 }
 
-func RunScan(database *sql.DB) gin.HandlerFunc {
+func RunScan(database *sql.DB, graphClient *graph.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req ScanRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
@@ -165,11 +166,24 @@ func RunScan(database *sql.DB) gin.HandlerFunc {
 			log.Error().Err(err).Msg("failed to get findings")
 		}
 
+		// Build Neo4j Graph
+		err = graph.BuildGraph(c.Request.Context(), graphClient, database)
+		if err != nil {
+			log.Error().Err(err).Msg("failed to build graph")
+		}
+
+		// Find Attack Paths
+		attackPaths, err := graph.FindAttackPaths(c.Request.Context(), graphClient)
+		if err != nil {
+			log.Error().Err(err).Msg("failed to find attack paths")
+		}
+
 		summary := normalizer.Summary{
 			TotalAssets:      len(assets),
 			TotalFindings:    len(allFindings),
 			CriticalFindings: 0,
 			HighFindings:     0,
+			AttackPathsFound: len(attackPaths),
 		}
 
 		for _, f := range allFindings {
@@ -183,10 +197,22 @@ func RunScan(database *sql.DB) gin.HandlerFunc {
 		res := normalizer.ScanResult{
 			Assets:      assets,
 			Findings:    allFindings,
+			AttackPaths: attackPaths,
 			Summary:     summary,
 		}
 
 		c.JSON(http.StatusOK, res)
+	}
+}
+
+func GetAttackPaths(graphClient *graph.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		attackPaths, err := graph.FindAttackPaths(c.Request.Context(), graphClient)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to find attack paths"})
+			return
+		}
+		c.JSON(http.StatusOK, attackPaths)
 	}
 }
 

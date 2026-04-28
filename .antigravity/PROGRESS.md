@@ -51,5 +51,11 @@ Exact finding counts by type and severity:
 - **IAM Analyzer**: Successfully discovered the privilege escalation path: `iam:PassRole`, `iam:CreateRole`, `iam:AttachRolePolicy`.
 - **Network Scanner**: Identified port 22 open to `0.0.0.0/0` as a CRITICAL misconfiguration.
 
+## Mission 4: Graph Engine + Attack Paths
+- **Total Neo4j Nodes:** 156 nodes
+- **Total Attack Paths:** 18 paths identified
+- **Most Critical Path:** "Exposed AWS_ACCESS_KEY on internet-facing container"
+- **Graph Visual:** The Neo4j graph visualizes an `(Internet)` node routing into the `(Asset: nginx-vulnerable)` node via `[:CAN_REACH]`, which branches out to `(Vulnerability)` nodes via `[:HAS_VULNERABILITY]` and a `(Secret)` node via `[:EXPOSES_SECRET]`. Additionally, the asset maps to an `(IAMRole)` via `[:ASSUMES_ROLE]`, which fans out to `(DataStore: S3 Buckets)` via `[:HAS_PERMISSION]` and a `(Privilege: Admin Access)` node via `[:CAN_ESCALATE_TO]`.
+
 ## What's Next
-Mission 4
+Mission 5

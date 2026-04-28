@@ -12,6 +12,7 @@ import (
 	"hawkeye/api"
 	"hawkeye/config"
 	"hawkeye/db"
+	"hawkeye/graph"
 )
 
 func main() {
@@ -57,8 +58,19 @@ func main() {
 	}
 	log.Info().Msg("Neo4j connected")
 
+	// Initialize Graph Client and Schema
+	graphClient, err := graph.NewClient(cfg.Neo4jURI, cfg.Neo4jUser, cfg.Neo4jPassword)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to create graph client")
+	}
+
+	if err := graph.CreateSchema(context.Background(), graphClient); err != nil {
+		log.Fatal().Err(err).Msg("Failed to create neo4j schema")
+	}
+	log.Info().Msg("Neo4j schema created")
+
 	// Initialize router using api package
-	router := api.SetupRouter(postgresDB, driver)
+	router := api.SetupRouter(postgresDB, driver, graphClient)
 
 	// Start Server
 	log.Info().Msgf("Server listening on port %s", cfg.Port)
